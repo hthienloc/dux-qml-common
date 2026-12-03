@@ -48,6 +48,14 @@ Row {
         return total;
     }
     property int _segmentRevision: 0
+    readonly property bool anyWidthAnimating: {
+        _segmentRevision;
+        for (let i = 0; i < repeater.count; i++) {
+            if (repeater.itemAt(i)?.widthAnimating)
+                return true;
+        }
+        return false;
+    }
     // Width before maximumWidth applies, so a caller can derive the cap from it without a layout loop
     readonly property real naturalWidth: {
         _segmentRevision;
@@ -204,11 +212,13 @@ Row {
 
             readonly property real widthShare: selected ? root.selectedWidthShare : (pressed && Style.shapeMorph && Style.buttonPressExpand ? root.pressedWidthShare : 1)
             readonly property bool revealsLabel: root.labelOnlySelected && hasOptionIcon
+            readonly property bool widthAnimating: widthAnim.running
             property real labelReveal: showsLabel ? 1 : 0
 
             Behavior on labelReveal {
                 enabled: segment.revealsLabel && root.userInteracted && !Style.reduceMotion
                 DAnim {
+                    id: labelRevealAnim
                     duration: Style.expressiveDurations.expressiveEffects
                     easing.bezierCurve: Style.expressiveCurves.expressiveEffects
                 }
@@ -235,6 +245,7 @@ Row {
             Behavior on width {
                 enabled: root.sharesWidth && root.interactionStarted && !Style.reduceMotion
                 DAnim {
+                    id: widthAnim
                     duration: Style.expressiveDurations.expressiveFastSpatial
                     easing.bezierCurve: Style.expressiveCurves.expressiveFastSpatial
                 }
@@ -252,6 +263,11 @@ Row {
                     id: contentRow
                     anchors.left: parent.left
                     spacing: Style.spacingS
+                    readonly property real dpr: Window.window?.devicePixelRatio ?? Screen.devicePixelRatio
+                    // Nearest-neighbor FBO caching at scale=1 keeps 1x text crisp while preventing glyph-to-glyph jitter during horizontal slides
+                    layer.enabled: root.anyWidthAnimating || labelRevealAnim.running
+                    layer.smooth: false
+                    layer.textureSize: layer.enabled ? Qt.size(Math.max(1, Math.ceil(width * dpr)), Math.max(1, Math.ceil(height * dpr))) : Qt.size(0, 0)
 
                     DIcon {
                         id: checkIcon
